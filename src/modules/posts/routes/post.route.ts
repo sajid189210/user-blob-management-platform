@@ -20,7 +20,7 @@ const buildPostRoutes = (postController: PostController, authMiddleware: AuthMid
 
     postRouter.get(ROUTE_PATHS.POST.GET_BY_ID, (req: Request, res: Response, next: NextFunction) => postController.getPostById(req, res, next));
     postRouter.post(ROUTE_PATHS.POST.CREATE, authMiddleware, upload.single('image'), validate(CreatePostDto), (req: Request, res: Response, next: NextFunction) => postController.createPost(req, res, next));
-    postRouter.put(ROUTE_PATHS.POST.UPDATE, authMiddleware, upload.single('image'), validate(UpdatePostDto), (req: Request, res: Response, next: NextFunction) => postController.updatePost(req, res, next));
+    postRouter.patch(ROUTE_PATHS.POST.UPDATE, authMiddleware, upload.single('image'), validate(UpdatePostDto), (req: Request, res: Response, next: NextFunction) => postController.updatePost(req, res, next));
     postRouter.delete(ROUTE_PATHS.POST.DELETE, authMiddleware, (req: Request, res: Response, next: NextFunction) => postController.deletePost(req, res, next));
 
     return postRouter;
