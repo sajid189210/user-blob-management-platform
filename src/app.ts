@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
+import mongoose from 'mongoose';
 import StatusCode from './core/enums/status-codes';
 import { ERROR_MESSAGES, ErrorCode } from './core/domain/constants/errorMessages';
 import { AppError } from './core/errors/app-error';
@@ -26,6 +27,21 @@ app.use(cors({
 app.use(morgan('dev'));
 app.use(cookieParser());
 app.use(express.json());
+
+app.get('/api/health', (_req, res) => {
+    if (mongoose.connection.readyState !== 1) {
+        res.status(StatusCode.SERVICE_UNAVAILABLE).json({
+            status: 'unavailable',
+            database: 'disconnected',
+        });
+        return;
+    }
+
+    res.status(StatusCode.OK).json({
+        status: 'ok',
+        database: 'connected',
+    });
+});
 
 const authRouter = buildAuthContainer();
 const postRouter = buildPostContainer();
