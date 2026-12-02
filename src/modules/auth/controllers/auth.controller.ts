@@ -3,6 +3,7 @@ import { IAuthService } from "../services/interface/auth-service.interface";
 import { ITokenService } from "../../../core/services/interfaces/token-service.interface";
 import StatusCode from "../../../core/enums/status-codes";
 import { successResponse, errorResponse } from "../../../core/domain/mappers/response.mapper";
+import { ErrorCode } from "../../../core/domain/constants/errorMessages";
 
 class AuthController {
     constructor(
@@ -34,7 +35,7 @@ class AuthController {
 
         const result = await this._authService.signup(name, email, password);
         if (!result) {
-            res.status(StatusCode.CONFLICT).json(errorResponse(null, 'Email already in use'));
+            res.status(StatusCode.CONFLICT).json(errorResponse(null, ErrorCode.ACCOUNT_EXISTS));
             return;
         }
 
@@ -42,34 +43,46 @@ class AuthController {
     }
 
     async validateRefreshToken(req: Request, res: Response, _next: NextFunction): Promise<void> {
-        try {
-            const token = req.cookies['refresh_token'];
-            if (!token) {
-                res.status(StatusCode.UNAUTHORIZED).json(errorResponse(null, 'Session expired. Please log in again.'));
-                return;
-            }
-
-            const payload = this._tokenService.verifyRefreshToken(token);
-            const user = await this._authService.findUserByEmail(payload.email);
-            if (!user) {
-                res.status(StatusCode.UNAUTHORIZED).json(errorResponse(null, 'User not found'));
-                return;
-            }
-
-            const accessToken = this._tokenService.generateAccessToken(payload.userId, user.email);
-            const refreshToken = this._tokenService.generateRefreshToken(payload.userId, user.email);
-
-            this.setRefreshTokenCookie(res, refreshToken);
-
-            const userData = await this._authService.getUserResponseByEmail(payload.email);
-
-            res.status(StatusCode.OK).json(successResponse('Token refreshed', {
-                user: userData,
-                accessToken,
-            }));
-        } catch {
-            res.status(StatusCode.UNAUTHORIZED).json(errorResponse(null, 'Session expired. Please log in again.'));
+        const token = req.cookies['refresh_token'];
+        if (!token) {
+            res.status(StatusCode.UNAUTHORIZED).json(errorResponse(
+                null,
+                ErrorCode.SESSION_EXPIRED,
+            ));
+            return;
         }
+
+        let payload: ReturnType<ITokenService['verifyRefreshToken']>;
+        try {
+            payload = this._tokenService.verifyRefreshToken(token);
+        } catch {
+            res.status(StatusCode.UNAUTHORIZED).json(errorResponse(
+                null,
+                ErrorCode.SESSION_EXPIRED,
+            ));
+            return;
+        }
+
+        const user = await this._authService.findUserByEmail(payload.email);
+        if (!user) {
+            res.status(StatusCode.UNAUTHORIZED).json(errorResponse(
+                null,
+                ErrorCode.SESSION_EXPIRED,
+            ));
+            return;
+        }
+
+        const accessToken = this._tokenService.generateAccessToken(payload.userId, user.email);
+        const refreshToken = this._tokenService.generateRefreshToken(payload.userId, user.email);
+
+        this.setRefreshTokenCookie(res, refreshToken);
+
+        const userData = await this._authService.getUserResponseByEmail(payload.email);
+
+        res.status(StatusCode.OK).json(successResponse('Token refreshed', {
+            user: userData,
+            accessToken,
+        }));
     }
 
     async logout(req: Request, res: Response, _next: NextFunction): Promise<void> {
@@ -82,12 +95,18 @@ class AuthController {
 
         const result = await this._authService.login(email, password);
         if (!result) {
-            res.status(StatusCode.UNAUTHORIZED).json(errorResponse(null, 'Invalid email or password'));
+            res.status(StatusCode.UNAUTHORIZED).json(errorResponse(
+                null,
+                ErrorCode.INVALID_CREDENTIALS,
+            ));
             return;
         }
 
         if (!result.accessToken || !result.refreshToken) {
-            res.status(StatusCode.INTERNAL_SERVER_ERROR).json(errorResponse(null, 'Something went wrong.'));
+            res.status(StatusCode.INTERNAL_SERVER_ERROR).json(errorResponse(
+                null,
+                ErrorCode.SERVER_ERROR,
+            ));
             return;
         }
 
