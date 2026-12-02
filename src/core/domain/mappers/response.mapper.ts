@@ -1,4 +1,6 @@
 import IResponse from "../interface/response.interface"
+import { ErrorCode, getErrorMessage } from "../constants/errorMessages";
+import { AppError } from "../../errors/app-error";
 
 export const successResponse = (message: string, data: unknown = null): IResponse<unknown> => {
     return {
@@ -7,7 +9,17 @@ export const successResponse = (message: string, data: unknown = null): IRespons
     }
 }
 
-export const errorResponse = (error: unknown, defaultMessage?: string): { message: string } => {
-    const message = error instanceof Error ? error.message : (defaultMessage ?? 'Something went wrong');
-    return { message };
+export const errorResponse = (
+    error: unknown,
+    code = ErrorCode.SERVER_ERROR,
+): { message: string; code: ErrorCode; errors?: Record<string, string[]> } => {
+    if (error instanceof AppError) {
+        return {
+            message: error.message,
+            code: error.code,
+            ...(error.errors ? { errors: error.errors } : {}),
+        };
+    }
+
+    return { message: getErrorMessage(code), code };
 };

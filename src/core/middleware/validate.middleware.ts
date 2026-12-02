@@ -1,7 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
 import { ZodSchema } from 'zod';
-import { errorResponse } from '../domain/mappers/response.mapper';
+import { AppError } from '../errors/app-error';
 import StatusCode from '../enums/status-codes';
+import { ERROR_MESSAGES, ErrorCode } from '../domain/constants/errorMessages';
 
 type ValidationSource = 'body' | 'query' | 'params';
 
@@ -19,8 +20,20 @@ export const validate = (schema: ZodSchema, source: ValidationSource = 'body') =
 
         const result = schema.safeParse(data);
         if (!result.success) {
-            const messages = result.error.issues.map(i => i.message).join(', ');
-            res.status(StatusCode.BAD_REQUEST).json(errorResponse(null, messages));
+            const groupedErrors = new Map<string, string[]>();
+            for (const issue of result.error.issues) {
+                const field = issue.path.length ? issue.path.join('.') : 'request';
+                const messages = groupedErrors.get(field) ?? [];
+                messages.push(issue.message);
+                groupedErrors.set(field, messages);
+            }
+            const errors = Object.fromEntries(groupedErrors);
+            next(new AppError(
+                StatusCode.BAD_REQUEST,
+                ERROR_MESSAGES[ErrorCode.VALIDATION_FAILED],
+                ErrorCode.VALIDATION_FAILED,
+                errors,
+            ));
             return;
         }
 

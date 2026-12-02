@@ -4,6 +4,9 @@ import { postMapper, postDocumentMapper } from "../../../../core/domain/mappers/
 import { IPostService } from "../interface/post-service.interface";
 import { IUserRepository } from "../../../../repositories/interfaces/user-repository.interface";
 import { IUploadService } from "../../../../core/services/interfaces/upload-service.interface";
+import { AppError } from "../../../../core/errors/app-error";
+import StatusCode from "../../../../core/enums/status-codes";
+import { ERROR_MESSAGES, ErrorCode } from "../../../../core/domain/constants/errorMessages";
 
 export class PostService implements IPostService {
     constructor(
@@ -12,15 +15,22 @@ export class PostService implements IPostService {
         private readonly _uploadService: IUploadService,
     ) { }
 
-    async createPost(data: ICreatePostData, file: Express.Multer.File): Promise<IPostResponse> {
-        let imageUrl: string;
-
+    private async uploadImage(file: Express.Multer.File): Promise<string> {
         try {
-            imageUrl = await this._uploadService.upload(file.buffer);
-        } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Unknown error';
-            throw new Error('Image upload failed: ' + message, { cause: err });
+            return await this._uploadService.upload(file.buffer);
+        } catch (error: unknown) {
+            throw new AppError(
+                StatusCode.BAD_GATEWAY,
+                ERROR_MESSAGES[ErrorCode.UPLOAD_FAILED],
+                ErrorCode.UPLOAD_FAILED,
+                undefined,
+                { cause: error },
+            );
         }
+    }
+
+    async createPost(data: ICreatePostData, file: Express.Multer.File): Promise<IPostResponse> {
+        const imageUrl = await this.uploadImage(file);
 
         const tags = data.tags ? data.tags.split(',').map(t => t.trim()) : [];
 
@@ -66,7 +76,7 @@ export class PostService implements IPostService {
             updateData.tags = (updateData.tags as string).split(',').map(t => t.trim());
         }
         if (file) {
-            updateData.imageUrl = await this._uploadService.upload(file.buffer);
+            updateData.imageUrl = await this.uploadImage(file);
         }
         const doc = await this._postRepository.update(id, updateData);
         return doc ? postMapper(doc) : null;
@@ -82,7 +92,9 @@ export class PostService implements IPostService {
 
     async toggleLike(userId: string, postId: string): Promise<IToggleLikeResponse> {
         const user = await this._userRepository.findById(userId);
-        if (!user) { throw new Error('User not found'); }
+        if (!user) {
+            throw new AppError(StatusCode.NOT_FOUND, ERROR_MESSAGES[ErrorCode.USER_NOT_FOUND], ErrorCode.USER_NOT_FOUND);
+        }
 
         const likedIds = (user.liked || []).map(f => f.toString());
         const isLiked = likedIds.includes(postId);

@@ -1,6 +1,9 @@
 import multer, { FileFilterCallback } from 'multer';
 import { Request } from 'express';
 import 'multer';
+import { AppError } from '../errors/app-error';
+import StatusCode from '../enums/status-codes';
+import { ERROR_MESSAGES, ErrorCode } from '../domain/constants/errorMessages';
 
 const storage = multer.memoryStorage();
 
@@ -9,7 +12,11 @@ const fileFilter = (req: Request, file: Express.Multer.File, cb: FileFilterCallb
     if (allowed.includes(file.mimetype)) {
         cb(null, true);
     } else {
-        cb(new Error('Only JPEG, PNG, WebP and GIF images are allowed'));
+        cb(new AppError(
+            StatusCode.UNSUPPORTED_MEDIA_TYPE,
+            ERROR_MESSAGES[ErrorCode.INVALID_FILE_TYPE],
+            ErrorCode.INVALID_FILE_TYPE,
+        ));
     }
 };
 

@@ -3,6 +3,9 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
+import StatusCode from './core/enums/status-codes';
+import { ERROR_MESSAGES, ErrorCode } from './core/domain/constants/errorMessages';
+import { AppError } from './core/errors/app-error';
 import { errorHandler } from './core/middleware/error.middleware';
 import { buildAuthContainer } from './core/containers/auth.container';
 import { buildPostContainer } from './core/containers/post.container';
@@ -29,6 +32,10 @@ const postRouter = buildPostContainer();
 
 app.use('/api', authRouter);
 app.use('/api', postRouter);
+
+app.use((_req, _res, next) => {
+    next(new AppError(StatusCode.NOT_FOUND, ERROR_MESSAGES[ErrorCode.NOT_FOUND], ErrorCode.NOT_FOUND));
+});
 
 app.use(errorHandler);
 
